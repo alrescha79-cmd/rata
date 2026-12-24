@@ -22,27 +22,44 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+      - name: Accept Android SDK licenses & install API 37
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$(command -v sdkmanager || echo "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager")"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager tidak ditemukan di $SDKMANAGER"
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+          "$SDKMANAGER" --install "platforms;android-37.0" "build-tools;37.0.0" || \
+            echo "::warning::Instalasi eksplisit API 37 gagal; Gradle/AGP akan mencoba mengunduh otomatis."
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Prepare Debug Keystore
         if: inputs.build_type == 'debug'
+        shell: bash
         run: |
-          if [ -f "debug.keystore.base64" ]; then
+          if [ -s "debug.keystore.base64" ]; then
             tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
           else
             keytool -genkeypair -v \
@@ -55,9 +72,11 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          test -s debug.keystore
 
       - name: Prepare Release Keystore
         if: inputs.build_type == 'release'
+        shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -68,6 +87,7 @@ jobs:
             exit 1
           fi
           printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
+          test -s my-upload-key.jks
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -85,7 +105,7 @@ jobs:
         run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: RataPro-${{ inputs.build_type }}-apk
           path: app/build/outputs/apk/${{ inputs.build_type }}/*.apk
