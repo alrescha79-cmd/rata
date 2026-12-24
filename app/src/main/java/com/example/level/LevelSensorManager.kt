@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.view.Display
 import android.view.Surface
 import kotlin.math.abs
@@ -60,12 +61,21 @@ class LevelSensorManager(
     private var lastIsUpright = false
     private var lastGyroTimestampNs = 0L
 
+    // UI emission throttling for smooth 50 Hz updates without wasted recompositions
+    private var lastEmitMs = 0L
+    private var lastEmittedX = Float.NaN
+    private var lastEmittedY = Float.NaN
+    private var lastEmittedUpright = false
+
+    @Volatile
+    var isCalibrationCollecting: Boolean = false
+
     private var isListening = false
 
     fun applyCalibration(data: GyroCalibrationData) {
         calibration = data
-        // Reset fused state so new bias offsets take effect immediately
         hasFusedInit = false
+        lastEmitMs = 0L
     }
 
     fun start() {
@@ -77,6 +87,7 @@ class LevelSensorManager(
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         }
         lastGyroTimestampNs = 0L
+        lastEmitMs = 0L
         isListening = gravitySensor != null || gyroSensor != null
     }
 
@@ -97,7 +108,6 @@ class LevelSensorManager(
 
     private fun handleGyroEvent(event: SensorEvent) {
         val rotation = currentDisplayRotation()
-        // Raw gyro angular velocity in rad/s remapped to display frame, converted to deg/s
         val rawWx = event.values[0]
         val rawWy = event.values[1]
         val rawWz = event.values[2]
@@ -124,13 +134,9 @@ class LevelSensorManager(
             val correctedWy = wyDeg - if (calibration.isCalibrated) calibration.gyroBiasY else 0f
             val correctedWz = wzDeg - if (calibration.isCalibrated) calibration.gyroBiasZ else 0f
 
-            // Integrate calibrated gyro rates matching gravity sign convention:
-            // Tilting right edge up rotates around +Y (negative wy in Android frame -> positive xDeg)
-            // Tilting top edge up rotates around +X (positive wx -> negative yDeg)
             val deltaX = if (lastIsUpright) -correctedWz * dt else -correctedWy * dt
             val deltaY = if (lastIsUpright) correctedWz * dt else correctedWx * dt
 
-            // Small gyro deadband avoids micro-creep when stationary
             val clampedDx = if (abs(deltaX) < 0.002f) 0f else deltaX
             val clampedDy = if (abs(deltaY) < 0.002f) 0f else deltaY
 
@@ -206,26 +212,39 @@ class LevelSensorManager(
             val diffX = abs(gravityXDeg - fusedXDeg)
             val diffY = abs(gravityYDeg - fusedYDeg)
             if (diffX > 12f || diffY > 12f) {
-                // Fast snap on large orientation shifts to prevent lag
                 fusedXDeg = gravityXDeg
                 fusedYDeg = gravityYDeg
             } else {
-                // Complementary filter: high weight on drift-free gravity correction vs responsive gyro
                 val gyroWeight = if (calibration.isCalibrated) 0.72f else 0.55f
                 fusedXDeg = gyroWeight * fusedXDeg + (1f - gyroWeight) * gravityXDeg
                 fusedYDeg = gyroWeight * fusedYDeg + (1f - gyroWeight) * gravityYDeg
             }
         }
 
-        onReading(
-            SensorTiltReading(
-                xDeg = fusedXDeg,
-                yDeg = fusedYDeg,
-                uncalibratedXDeg = uncalibratedXDeg,
-                uncalibratedYDeg = uncalibratedYDeg,
-                isUpright = isUpright,
-            ),
-        )
+        val nowMs = SystemClock.elapsedRealtime()
+        val deltaChanged =
+            isCalibrationCollecting ||
+                lastEmittedX.isNaN() ||
+                abs(fusedXDeg - lastEmittedX) >= MIN_EMIT_DELTA_DEG ||
+                abs(fusedYDeg - lastEmittedY) >= MIN_EMIT_DELTA_DEG ||
+                isUpright != lastEmittedUpright
+
+        val minInterval = if (isCalibrationCollecting) 0L else MIN_EMIT_INTERVAL_MS
+        if (nowMs - lastEmitMs >= minInterval && deltaChanged) {
+            lastEmitMs = nowMs
+            lastEmittedX = fusedXDeg
+            lastEmittedY = fusedYDeg
+            lastEmittedUpright = isUpright
+            onReading(
+                SensorTiltReading(
+                    xDeg = fusedXDeg,
+                    yDeg = fusedYDeg,
+                    uncalibratedXDeg = uncalibratedXDeg,
+                    uncalibratedYDeg = uncalibratedYDeg,
+                    isUpright = isUpright,
+                ),
+            )
+        }
     }
 
     private fun currentDisplayRotation(): Int {
@@ -238,5 +257,7 @@ class LevelSensorManager(
 
     private companion object {
         const val NS_TO_SECONDS = 1.0 / 1_000_000_000.0
+        const val MIN_EMIT_INTERVAL_MS = 20L // ~50 Hz max UI update rate
+        const val MIN_EMIT_DELTA_DEG = 0.02f
     }
 }

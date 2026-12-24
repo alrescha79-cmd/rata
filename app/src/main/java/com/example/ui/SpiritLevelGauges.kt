@@ -28,13 +28,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,24 +56,27 @@ fun HorizontalTubePanel(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val stroke1 = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val stroke1_5 = remember(density) { Stroke(width = with(density) { 1.5.dp.toPx() }) }
     val isLevel = state.isLevel
     val accentColor by animateColorAsState(
         targetValue = if (isLevel) colorScheme.primary else colorScheme.secondary,
         animationSpec = tween(durationMillis = 120),
         label = "h_accent_color",
     )
-    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.36f)
+    val bubbleGlowColor = if (isLevel) colorScheme.primaryContainer else colorScheme.secondaryContainer
+    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.44f)
     val bubbleDotColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
     val tickColor = colorScheme.outlineVariant
     val primaryColor = colorScheme.primary
     val channelColor = colorScheme.surfaceVariant
     val bubbleBorderColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
 
-    // Zero-snapped target so 0.0° locks the bubble mathematically to exact center (0f)
     val targetNormX = (state.snappedX / 12f).coerceIn(-1f, 1f)
     val animatedOffsetX by animateFloatAsState(
         targetValue = targetNormX,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "h_bubble_offset",
     )
     val normalizedOffsetX = if (targetNormX == 0f && abs(animatedOffsetX) < 0.004f) 0f else animatedOffsetX
@@ -92,7 +98,7 @@ fun HorizontalTubePanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -112,11 +118,10 @@ fun HorizontalTubePanel(
                 )
             }
 
-            // Glass Spirit Tube Container
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(112.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(colorScheme.surfaceContainerLowest)
                     .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
@@ -129,7 +134,6 @@ fun HorizontalTubePanel(
                     val cx = size.width / 2f
                     val cy = size.height / 2f
 
-                    // Top & Bottom precision tick rulers (9 ticks, center thick teal)
                     for (i in 0..8) {
                         val tx = sidePadding + usableWidth * (i / 8f)
                         val isCenter = i == 4
@@ -142,23 +146,12 @@ fun HorizontalTubePanel(
                         val strokeW = if (isCenter) 2.dp.toPx() else 1.dp.toPx()
                         val col = if (isCenter) primaryColor else tickColor
 
-                        drawLine(
-                            color = col,
-                            start = Offset(tx, 0f),
-                            end = Offset(tx, tickH),
-                            strokeWidth = strokeW,
-                        )
-                        drawLine(
-                            color = col,
-                            start = Offset(tx, size.height - tickH),
-                            end = Offset(tx, size.height),
-                            strokeWidth = strokeW,
-                        )
+                        drawLine(col, Offset(tx, 0f), Offset(tx, tickH), strokeWidth = strokeW)
+                        drawLine(col, Offset(tx, size.height - tickH), Offset(tx, size.height), strokeWidth = strokeW)
                     }
 
-                    // Inner pill liquid channel
-                    val channelH = 56.dp.toPx()
-                    val channelLeft = 12.dp.toPx()
+                    val channelH = 60.dp.toPx()
+                    val channelLeft = 10.dp.toPx()
                     val channelW = (size.width - channelLeft * 2f).coerceAtLeast(1f)
                     val channelTop = cy - channelH / 2f
                     val channelRadius = CornerRadius(channelH / 2f, channelH / 2f)
@@ -174,12 +167,11 @@ fun HorizontalTubePanel(
                         topLeft = Offset(channelLeft, channelTop),
                         size = Size(channelW, channelH),
                         cornerRadius = channelRadius,
-                        style = Stroke(width = 1.dp.toPx()),
+                        style = stroke1,
                     )
 
-                    // Moving air bubble inside liquid channel
-                    val bubbleW = 56.dp.toPx()
-                    val bubbleH = 44.dp.toPx()
+                    val bubbleW = 62.dp.toPx()
+                    val bubbleH = 48.dp.toPx()
                     val maxTravel = ((channelW - bubbleW) / 2f - 4.dp.toPx()).coerceAtLeast(0f)
                     val bubbleCenterX = cx + normalizedOffsetX * maxTravel
                     val bubbleLeft = bubbleCenterX - bubbleW / 2f
@@ -187,7 +179,11 @@ fun HorizontalTubePanel(
                     val bubbleRadius = CornerRadius(bubbleH / 2f, bubbleH / 2f)
 
                     drawRoundRect(
-                        color = accentColor,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(bubbleGlowColor, accentColor),
+                            startY = bubbleTop,
+                            endY = bubbleTop + bubbleH,
+                        ),
                         topLeft = Offset(bubbleLeft, bubbleTop),
                         size = Size(bubbleW, bubbleH),
                         cornerRadius = bubbleRadius,
@@ -197,11 +193,10 @@ fun HorizontalTubePanel(
                         topLeft = Offset(bubbleLeft, bubbleTop),
                         size = Size(bubbleW, bubbleH),
                         cornerRadius = bubbleRadius,
-                        style = Stroke(width = 1.dp.toPx()),
+                        style = stroke1_5,
                     )
 
-                    // Symmetrically centered specular highlight
-                    val sheenW = 20.dp.toPx()
+                    val sheenW = 22.dp.toPx()
                     val sheenH = 6.dp.toPx()
                     drawRoundRect(
                         color = bubbleHighlightColor,
@@ -210,33 +205,17 @@ fun HorizontalTubePanel(
                         cornerRadius = CornerRadius(sheenH / 2f, sheenH / 2f),
                     )
 
-                    // Precision center dot inside the liquid bubble
+                    // Precision dead-center dot inside the liquid bubble
                     drawCircle(
                         color = bubbleDotColor,
-                        radius = 3.dp.toPx(),
+                        radius = 3.5.dp.toPx(),
                         center = Offset(bubbleCenterX, cy),
                     )
 
-                    // Center reference hairlines (64dp window + subtle exact center axis)
-                    val refHalfW = 32.dp.toPx()
-                    drawLine(
-                        color = primaryColor,
-                        start = Offset(cx - refHalfW, channelTop),
-                        end = Offset(cx - refHalfW, channelTop + channelH),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                    drawLine(
-                        color = primaryColor,
-                        start = Offset(cx + refHalfW, channelTop),
-                        end = Offset(cx + refHalfW, channelTop + channelH),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                    drawLine(
-                        color = tickColor.copy(alpha = 0.7f),
-                        start = Offset(cx, channelTop),
-                        end = Offset(cx, channelTop + channelH),
-                        strokeWidth = 1.dp.toPx(),
-                    )
+                    val refHalfW = 34.dp.toPx()
+                    drawLine(primaryColor, Offset(cx - refHalfW, channelTop), Offset(cx - refHalfW, channelTop + channelH), strokeWidth = 2.dp.toPx())
+                    drawLine(primaryColor, Offset(cx + refHalfW, channelTop), Offset(cx + refHalfW, channelTop + channelH), strokeWidth = 2.dp.toPx())
+                    drawLine(tickColor.copy(alpha = 0.7f), Offset(cx, channelTop), Offset(cx, channelTop + channelH), strokeWidth = 1.dp.toPx())
                 }
             }
 
@@ -257,7 +236,8 @@ fun HorizontalTubePanel(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 6.dp),
+                    maxLines = 1,
                 )
                 Text(
                     text = stringResource(R.string.range_pos_15),
@@ -275,24 +255,27 @@ fun VerticalTubePanel(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val stroke1 = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val stroke1_5 = remember(density) { Stroke(width = with(density) { 1.5.dp.toPx() }) }
     val isLevel = state.isLevel
     val accentColor by animateColorAsState(
         targetValue = if (isLevel) colorScheme.primary else colorScheme.secondary,
         animationSpec = tween(durationMillis = 120),
         label = "v_accent_color",
     )
-    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.36f)
+    val bubbleGlowColor = if (isLevel) colorScheme.primaryContainer else colorScheme.secondaryContainer
+    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.44f)
     val bubbleDotColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
     val tickColor = colorScheme.outlineVariant
     val primaryColor = colorScheme.primary
     val channelColor = colorScheme.surfaceVariant
     val bubbleBorderColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
 
-    // Zero-snapped target so 0.0° locks the bubble mathematically to exact center (0f)
     val targetNormY = (state.snappedY / 11f).coerceIn(-1f, 1f)
     val animatedOffsetY by animateFloatAsState(
         targetValue = targetNormY,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "v_bubble_offset",
     )
     val normalizedOffsetY = if (targetNormY == 0f && abs(animatedOffsetY) < 0.004f) 0f else animatedOffsetY
@@ -314,7 +297,7 @@ fun VerticalTubePanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -328,59 +311,33 @@ fun VerticalTubePanel(
                     color = colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = stringResource(
-                        if (isLevel) R.string.status_v_plumb else R.string.status_v_tilted,
-                    ),
+                    text = stringResource(if (isLevel) R.string.status_v_plumb else R.string.status_v_tilted),
                     style = MonoLabelTextStyle,
                     color = accentColor,
                 )
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Vertical scale labels
                 Column(
-                    modifier = Modifier.height(208.dp),
+                    modifier = Modifier.height(216.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End,
                 ) {
-                    Text(
-                        text = stringResource(R.string.range_pos_15),
-                        style = MonoLabelTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.range_pos_5),
-                        style = MonoLabelTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.range_90_ref),
-                        style = MonoLabelTextStyle,
-                        color = colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.range_neg_5),
-                        style = MonoLabelTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.range_neg_15),
-                        style = MonoLabelTextStyle,
-                        color = colorScheme.onSurfaceVariant,
-                    )
+                    Text(stringResource(R.string.range_pos_15), style = MonoLabelTextStyle, color = colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.range_pos_5), style = MonoLabelTextStyle, color = colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.range_90_ref), style = MonoLabelTextStyle, color = colorScheme.primary)
+                    Text(stringResource(R.string.range_neg_5), style = MonoLabelTextStyle, color = colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.range_neg_15), style = MonoLabelTextStyle, color = colorScheme.onSurfaceVariant)
                 }
 
-                // Vertical Glass Spirit Tube
                 Box(
                     modifier = Modifier
                         .width(96.dp)
-                        .height(208.dp)
+                        .height(216.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(colorScheme.surfaceContainerLowest)
                         .border(1.dp, colorScheme.outline, RoundedCornerShape(4.dp))
@@ -390,31 +347,25 @@ fun VerticalTubePanel(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val channelW = 56.dp.toPx()
+                        val channelW = 60.dp.toPx()
                         val channelTop = 14.dp.toPx()
                         val channelH = (size.height - channelTop * 2f).coerceAtLeast(1f)
                         val channelLeft = cx - channelW / 2f
                         val channelRadius = CornerRadius(channelW / 2f, channelW / 2f)
 
-                        // Left & Right precision ticks
                         for (i in 0..8) {
                             val ty = channelTop + channelH * (i / 8f)
                             val isCenter = i == 4
                             val isMajor = i % 2 == 0
                             val tickW = when {
                                 isCenter -> 10.dp.toPx()
-                                isMajor -> 7.dp.toPx()
+                                isMajor -> 6.5.dp.toPx()
                                 else -> 4.dp.toPx()
                             }
                             val strokeW = if (isCenter) 2.dp.toPx() else 1.dp.toPx()
                             val col = if (isCenter) primaryColor else tickColor
                             drawLine(col, Offset(0f, ty), Offset(tickW, ty), strokeWidth = strokeW)
-                            drawLine(
-                                col,
-                                Offset(size.width - tickW, ty),
-                                Offset(size.width, ty),
-                                strokeWidth = strokeW,
-                            )
+                            drawLine(col, Offset(size.width - tickW, ty), Offset(size.width, ty), strokeWidth = strokeW)
                         }
 
                         drawRoundRect(
@@ -428,12 +379,11 @@ fun VerticalTubePanel(
                             topLeft = Offset(channelLeft, channelTop),
                             size = Size(channelW, channelH),
                             cornerRadius = channelRadius,
-                            style = Stroke(width = 1.dp.toPx()),
+                            style = stroke1,
                         )
 
-                        // Moving vertical air bubble
-                        val bubbleW = 44.dp.toPx()
-                        val bubbleH = 56.dp.toPx()
+                        val bubbleW = 48.dp.toPx()
+                        val bubbleH = 62.dp.toPx()
                         val maxTravel = ((channelH - bubbleH) / 2f - 4.dp.toPx()).coerceAtLeast(0f)
                         val bubbleCenterY = cy + normalizedOffsetY * maxTravel
                         val bubbleLeft = cx - bubbleW / 2f
@@ -441,7 +391,11 @@ fun VerticalTubePanel(
                         val bubbleRadius = CornerRadius(bubbleW / 2f, bubbleW / 2f)
 
                         drawRoundRect(
-                            color = accentColor,
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(bubbleGlowColor, accentColor),
+                                startX = bubbleLeft,
+                                endX = bubbleLeft + bubbleW,
+                            ),
                             topLeft = Offset(bubbleLeft, bubbleTop),
                             size = Size(bubbleW, bubbleH),
                             cornerRadius = bubbleRadius,
@@ -451,12 +405,11 @@ fun VerticalTubePanel(
                             topLeft = Offset(bubbleLeft, bubbleTop),
                             size = Size(bubbleW, bubbleH),
                             cornerRadius = bubbleRadius,
-                            style = Stroke(width = 1.dp.toPx()),
+                            style = stroke1_5,
                         )
 
-                        // Symmetrically centered side specular highlight
                         val sheenW = 6.dp.toPx()
-                        val sheenH = 20.dp.toPx()
+                        val sheenH = 22.dp.toPx()
                         drawRoundRect(
                             color = bubbleHighlightColor,
                             topLeft = Offset(bubbleLeft + 6.dp.toPx(), bubbleCenterY - sheenH / 2f),
@@ -464,40 +417,22 @@ fun VerticalTubePanel(
                             cornerRadius = CornerRadius(sheenW / 2f, sheenW / 2f),
                         )
 
-                        // Precision center dot inside the liquid bubble
                         drawCircle(
                             color = bubbleDotColor,
-                            radius = 3.dp.toPx(),
+                            radius = 3.5.dp.toPx(),
                             center = Offset(cx, bubbleCenterY),
                         )
 
-                        // Center horizontal target frame
-                        val refHalfH = 32.dp.toPx()
-                        drawLine(
-                            color = primaryColor,
-                            start = Offset(channelLeft, cy - refHalfH),
-                            end = Offset(channelLeft + channelW, cy - refHalfH),
-                            strokeWidth = 2.dp.toPx(),
-                        )
-                        drawLine(
-                            color = primaryColor,
-                            start = Offset(channelLeft, cy + refHalfH),
-                            end = Offset(channelLeft + channelW, cy + refHalfH),
-                            strokeWidth = 2.dp.toPx(),
-                        )
-                        drawLine(
-                            color = tickColor.copy(alpha = 0.7f),
-                            start = Offset(channelLeft, cy),
-                            end = Offset(channelLeft + channelW, cy),
-                            strokeWidth = 1.dp.toPx(),
-                        )
+                        val refHalfH = 34.dp.toPx()
+                        drawLine(primaryColor, Offset(channelLeft, cy - refHalfH), Offset(channelLeft + channelW, cy - refHalfH), strokeWidth = 2.dp.toPx())
+                        drawLine(primaryColor, Offset(channelLeft, cy + refHalfH), Offset(channelLeft + channelW, cy + refHalfH), strokeWidth = 2.dp.toPx())
+                        drawLine(tickColor.copy(alpha = 0.7f), Offset(channelLeft, cy), Offset(channelLeft + channelW, cy), strokeWidth = 1.dp.toPx())
                     }
                 }
 
-                // Side guidance text
                 Column(
                     modifier = Modifier.widthIn(max = 112.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.label_correction_dir),
@@ -511,6 +446,8 @@ fun VerticalTubePanel(
                     )
                 }
             }
+
+            Box(modifier = Modifier.height(1.dp))
         }
     }
 }
@@ -521,19 +458,23 @@ fun CenterBullseyePanel(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val stroke1 = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val stroke1_5 = remember(density) { Stroke(width = with(density) { 1.5.dp.toPx() }) }
+    val stroke2 = remember(density) { Stroke(width = with(density) { 2.dp.toPx() }) }
     val isLevel = state.isLevel
     val accentColor by animateColorAsState(
         targetValue = if (isLevel) colorScheme.primary else colorScheme.secondary,
         animationSpec = tween(durationMillis = 120),
         label = "c_accent_color",
     )
-    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.34f)
+    val bubbleGlowColor = if (isLevel) colorScheme.primaryContainer else colorScheme.secondaryContainer
+    val bubbleHighlightColor = colorScheme.onPrimary.copy(alpha = 0.42f)
     val bubbleDotColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
     val tickColor = colorScheme.outlineVariant
     val liquidColor = colorScheme.surfaceVariant
     val bubbleBorderColor = if (isLevel) colorScheme.onPrimary else colorScheme.onSecondary
 
-    // Zero-snapped coordinates so 0.0° locks the bubble mathematically to exact (0, 0) center
     val sx = state.snappedX
     val sy = state.snappedY
     val dist = hypot(sx.toDouble(), sy.toDouble()).toFloat()
@@ -543,12 +484,12 @@ fun CenterBullseyePanel(
 
     val animNormX by animateFloatAsState(
         targetValue = rawNormX,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "c_bubble_x",
     )
     val animNormY by animateFloatAsState(
         targetValue = rawNormY,
-        animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "c_bubble_y",
     )
 
@@ -567,7 +508,7 @@ fun CenterBullseyePanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -582,27 +523,22 @@ fun CenterBullseyePanel(
                     color = colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = stringResource(
-                        if (isLevel) R.string.status_c_locked else R.string.status_c_unlevel,
-                    ),
+                    text = stringResource(if (isLevel) R.string.status_c_locked else R.string.status_c_unlevel),
                     style = MonoLabelTextStyle,
                     color = accentColor,
                 )
             }
 
-            // 2D Circular Bull's-Eye Spirit Level
             BoxWithConstraints(
                 modifier = Modifier
-                    .padding(vertical = 4.dp)
-                    .size(208.dp)
+                    .size(220.dp)
                     .clip(CircleShape)
                     .background(colorScheme.surfaceContainerLowest)
                     .border(1.dp, colorScheme.outline, CircleShape)
                     .semantics { contentDescription = gaugeCd },
                 contentAlignment = Alignment.Center,
             ) {
-                val outerDiameter = maxWidth
-                val discDiameter = outerDiameter * (176f / 208f)
+                val discDiameter = maxWidth * (190f / 220f)
 
                 Box(
                     modifier = Modifier
@@ -616,57 +552,29 @@ fun CenterBullseyePanel(
                         val center = Offset(size.width / 2f, size.height / 2f)
                         val radius = size.minDimension / 2f
 
-                        // Mid reference ring
-                        drawCircle(
-                            color = tickColor,
-                            radius = radius * (56f / 88f),
-                            center = center,
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
+                        drawCircle(tickColor, radius = radius * (60f / 95f), center = center, style = stroke1)
+                        drawLine(tickColor, Offset(0f, center.y), Offset(size.width, center.y), strokeWidth = 1.dp.toPx())
+                        drawLine(tickColor, Offset(center.x, 0f), Offset(center.x, size.height), strokeWidth = 1.dp.toPx())
+                        drawCircle(accentColor, radius = radius * (25f / 95f), center = center, style = stroke2)
 
-                        // Crosshair axes intersecting strictly at center
-                        drawLine(
-                            color = tickColor,
-                            start = Offset(0f, center.y),
-                            end = Offset(size.width, center.y),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                        drawLine(
-                            color = tickColor,
-                            start = Offset(center.x, 0f),
-                            end = Offset(center.x, size.height),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-
-                        // Center target ring (flips color between primary & secondary)
-                        drawCircle(
-                            color = accentColor,
-                            radius = radius * (24f / 88f),
-                            center = center,
-                            style = Stroke(width = 2.dp.toPx()),
-                        )
-
-                        // Floating 2D air bubble locked at exact center when 0.0°
-                        val bubbleRadius = 20.dp.toPx()
+                        val bubbleRadius = 21.dp.toPx()
                         val bubbleCenter = Offset(
-                            x = center.x + effectiveNormX * (radius - bubbleRadius * 0.4f),
-                            y = center.y + effectiveNormY * (radius - bubbleRadius * 0.4f),
+                            x = center.x + effectiveNormX * (radius - bubbleRadius * 0.42f),
+                            y = center.y + effectiveNormY * (radius - bubbleRadius * 0.42f),
                         )
                         drawCircle(
-                            color = accentColor,
+                            brush = Brush.radialGradient(
+                                colors = listOf(bubbleGlowColor, accentColor),
+                                center = Offset(bubbleCenter.x, bubbleCenter.y - bubbleRadius * 0.25f),
+                                radius = bubbleRadius * 1.25f,
+                            ),
                             radius = bubbleRadius,
                             center = bubbleCenter,
                         )
-                        drawCircle(
-                            color = bubbleBorderColor,
-                            radius = bubbleRadius,
-                            center = bubbleCenter,
-                            style = Stroke(width = 1.dp.toPx()),
-                        )
+                        drawCircle(bubbleBorderColor, radius = bubbleRadius, center = bubbleCenter, style = stroke1_5)
 
-                        // Symmetrically centered inner gloss arc (balanced optically around exact center)
                         val sheenW = 14.dp.toPx()
-                        val sheenH = 6.dp.toPx()
+                        val sheenH = 5.5.dp.toPx()
                         drawRoundRect(
                             color = bubbleHighlightColor,
                             topLeft = Offset(
@@ -677,57 +585,46 @@ fun CenterBullseyePanel(
                             cornerRadius = CornerRadius(sheenH / 2f, sheenH / 2f),
                         )
 
-                        // Exact geometric center dot inside the liquid bubble
                         drawCircle(
                             color = bubbleDotColor,
-                            radius = 3.dp.toPx(),
+                            radius = 3.5.dp.toPx(),
                             center = bubbleCenter,
                         )
                     }
 
-                    // Axis Labels
                     Text(
                         text = stringResource(R.string.axis_pos_y),
                         style = MonoLabelTextStyle,
                         color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 6.dp),
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
                     )
                     Text(
                         text = stringResource(R.string.axis_neg_y),
                         style = MonoLabelTextStyle,
                         color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 6.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
                     )
                     Text(
                         text = stringResource(R.string.axis_neg_x),
                         style = MonoLabelTextStyle,
                         color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 8.dp),
+                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
                     )
                     Text(
                         text = stringResource(R.string.axis_pos_x),
                         style = MonoLabelTextStyle,
                         color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 8.dp),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
                     )
                 }
             }
 
             Text(
-                text = stringResource(
-                    if (isLevel) R.string.hint_c_level else R.string.hint_c_tilted,
-                ),
+                text = stringResource(if (isLevel) R.string.hint_c_level else R.string.hint_c_tilted),
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = accentColor,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
             )
         }
     }

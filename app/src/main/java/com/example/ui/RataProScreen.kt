@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -27,21 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.Adjust
-import androidx.compose.material.icons.outlined.AlignHorizontalCenter
-import androidx.compose.material.icons.outlined.AlignVerticalCenter
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.Straighten
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,13 +38,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -70,22 +56,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.R
 import com.example.level.LevelMode
 import com.example.level.LevelUiState
 import com.example.level.LevelViewModel
-import com.example.level.SimulationPreset
 import com.example.ui.theme.MonoLabelTextStyle
 import com.example.ui.theme.MonoMediumTextStyle
+import kotlin.math.abs
 
 @Composable
 fun RataProRoute(
     viewModel: LevelViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -105,7 +92,6 @@ fun RataProRoute(
     RataProScreen(
         state = uiState,
         onSelectMode = viewModel::selectMode,
-        onSelectPreset = viewModel::selectSimulationPreset,
         onToggleSound = viewModel::toggleSound,
         onToggleHaptic = viewModel::toggleHaptic,
         onToggleZero = viewModel::toggleZeroCalibration,
@@ -128,7 +114,6 @@ fun RataProRoute(
 fun RataProScreen(
     state: LevelUiState,
     onSelectMode: (LevelMode) -> Unit,
-    onSelectPreset: (SimulationPreset) -> Unit,
     onToggleSound: () -> Unit,
     onToggleHaptic: () -> Unit,
     onToggleZero: () -> Unit,
@@ -151,35 +136,31 @@ fun RataProScreen(
                 .fillMaxSize()
                 .widthIn(max = 520.dp)
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // 1. Top App Header
             RataProHeader(
                 state = state,
                 onOpenCalibration = onOpenCalibration,
             )
 
-            // 2. Mode Switcher (Horizontal / Vertikal / Center)
             ModeTabSwitcher(
                 activeMode = state.mode,
                 onSelectMode = onSelectMode,
             )
 
-            // 3. Primary Digital Angle Readout Card
             PrimaryReadoutCard(state = state)
 
-            // 4. Active Spirit Level Instrument Panel
             AnimatedContent(
                 targetState = state.mode,
                 transitionSpec = {
-                    fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                    fadeIn(tween(130)) togetherWith fadeOut(tween(100))
                 },
                 label = "mode_panel_transition",
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = true)
-                    .heightIn(min = 276.dp),
+                    .heightIn(min = 236.dp),
             ) { mode ->
                 when (mode) {
                     LevelMode.HORIZONTAL -> HorizontalTubePanel(
@@ -199,17 +180,8 @@ fun RataProScreen(
                 }
             }
 
-            // 5. Dual-Axis Telemetry Cards
             DualAxisTelemetryRow(state = state)
 
-            // 6. Quick Tilt Simulator Bar
-            SimulationPresetBar(
-                activePreset = state.activePreset,
-                held = state.held,
-                onSelectPreset = onSelectPreset,
-            )
-
-            // 7. Bottom Field Control Dock
             BottomControlDock(
                 state = state,
                 onToggleSound = onToggleSound,
@@ -236,17 +208,17 @@ private fun RataProHeader(
     val badgeText = if (isLevel) {
         stringResource(R.string.status_level_format)
     } else {
-        stringResource(R.string.status_tilted_format, kotlin.math.abs(state.activeAngle))
+        stringResource(R.string.status_tilted_format, abs(state.activeAngle))
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .weight(1f)
@@ -254,31 +226,31 @@ private fun RataProHeader(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(34.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(colorScheme.primary)
                         .border(1.dp, colorScheme.primary, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Straighten,
+                        painter = painterResource(R.drawable.ic_straighten),
                         contentDescription = stringResource(R.string.brand_icon_desc),
                         tint = colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
 
                 Column {
                     Text(
                         text = stringResource(R.string.brand_title),
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 25.sp, lineHeight = 26.sp),
                         color = colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = stringResource(R.string.brand_subtitle),
-                        style = MonoLabelTextStyle,
+                        style = MonoLabelTextStyle.copy(fontSize = 10.sp),
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -290,7 +262,6 @@ private fun RataProHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Status Badge (numeric)
                 Surface(
                     modifier = Modifier
                         .testTag("status_badge")
@@ -300,13 +271,13 @@ private fun RataProHeader(
                     border = BorderStroke(1.dp, accentColor),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(accentColor),
                         )
@@ -319,7 +290,6 @@ private fun RataProHeader(
                     }
                 }
 
-                // Gyro Calibration Trigger Button (48dp touch target)
                 val isGyroCalibrated = state.calibration.data.isCalibrated
                 val calCd = stringResource(R.string.cd_open_calibration)
                 Surface(
@@ -337,10 +307,10 @@ private fun RataProHeader(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Outlined.Tune,
+                            painter = painterResource(R.drawable.ic_tune),
                             contentDescription = null,
                             tint = if (isGyroCalibrated) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                         if (isGyroCalibrated) {
                             Box(
@@ -357,10 +327,7 @@ private fun RataProHeader(
             }
         }
 
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = colorScheme.outlineVariant,
-        )
+        HorizontalDivider(thickness = 1.dp, color = colorScheme.outlineVariant)
     }
 }
 
@@ -380,12 +347,12 @@ private fun ModeTabSwitcher(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             ModeTabButton(
                 label = stringResource(R.string.mode_horizontal),
-                icon = Icons.Outlined.AlignHorizontalCenter,
+                iconRes = R.drawable.ic_align_horizontal,
                 isSelected = activeMode == LevelMode.HORIZONTAL,
                 testTag = "tab_horizontal",
                 onClick = { onSelectMode(LevelMode.HORIZONTAL) },
@@ -393,7 +360,7 @@ private fun ModeTabSwitcher(
             )
             ModeTabButton(
                 label = stringResource(R.string.mode_vertical),
-                icon = Icons.Outlined.AlignVerticalCenter,
+                iconRes = R.drawable.ic_align_vertical,
                 isSelected = activeMode == LevelMode.VERTICAL,
                 testTag = "tab_vertical",
                 onClick = { onSelectMode(LevelMode.VERTICAL) },
@@ -401,7 +368,7 @@ private fun ModeTabSwitcher(
             )
             ModeTabButton(
                 label = stringResource(R.string.mode_center),
-                icon = Icons.Outlined.Adjust,
+                iconRes = R.drawable.ic_center_target,
                 isSelected = activeMode == LevelMode.CENTER,
                 testTag = "tab_center",
                 onClick = { onSelectMode(LevelMode.CENTER) },
@@ -414,7 +381,7 @@ private fun ModeTabSwitcher(
 @Composable
 private fun ModeTabButton(
     label: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     isSelected: Boolean,
     testTag: String,
     onClick: () -> Unit,
@@ -447,15 +414,15 @@ private fun ModeTabButton(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = label,
@@ -489,10 +456,7 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
         LevelMode.CENTER -> LevelUiState.formatUnsignedDegrees(state.combined)
     }
 
-    val slopeText = stringResource(
-        R.string.slope_format,
-        state.slopeMmPerMeter,
-    )
+    val slopeText = stringResource(R.string.slope_format, state.slopeMmPerMeter)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -503,12 +467,12 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 8.dp),
@@ -564,7 +528,7 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
                 ) {
                     Text(
                         text = mainAngleText,
-                        style = MaterialTheme.typography.displayMedium,
+                        style = MaterialTheme.typography.displayMedium.copy(fontSize = 30.sp, lineHeight = 34.sp),
                         color = accentColor,
                         modifier = Modifier.testTag("main_angle_readout"),
                     )
@@ -573,12 +537,12 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
                             modifier = Modifier
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(colorScheme.secondary)
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
                                 .testTag("hold_indicator"),
                         ) {
                             Text(
                                 text = stringResource(R.string.badge_locked),
-                                style = MonoLabelTextStyle,
+                                style = MonoLabelTextStyle.copy(fontSize = 10.sp),
                                 color = colorScheme.onSecondary,
                             )
                         }
@@ -588,7 +552,7 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
 
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = stringResource(R.string.label_slope),
@@ -597,7 +561,7 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
                 )
                 Text(
                     text = slopeText,
-                    style = MonoMediumTextStyle,
+                    style = MonoMediumTextStyle.copy(fontSize = 17.sp),
                     color = colorScheme.onSurface,
                     modifier = Modifier.testTag("slope_readout"),
                 )
@@ -610,12 +574,12 @@ private fun PrimaryReadoutCard(state: LevelUiState) {
 private fun DualAxisTelemetryRow(state: LevelUiState) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AxisTelemetryCard(
             title = stringResource(R.string.axis_x_title),
             value = LevelUiState.formatSignedDegrees(state.x),
-            icon = Icons.Outlined.SwapHoriz,
+            iconRes = R.drawable.ic_swap_horiz,
             iconDesc = stringResource(R.string.axis_x_icon_desc),
             testTag = "axis_x_value",
             modifier = Modifier.weight(1f),
@@ -623,7 +587,7 @@ private fun DualAxisTelemetryRow(state: LevelUiState) {
         AxisTelemetryCard(
             title = stringResource(R.string.axis_y_title),
             value = LevelUiState.formatSignedDegrees(state.y),
-            icon = Icons.Outlined.SwapVert,
+            iconRes = R.drawable.ic_swap_vert,
             iconDesc = stringResource(R.string.axis_y_icon_desc),
             testTag = "axis_y_value",
             modifier = Modifier.weight(1f),
@@ -635,7 +599,7 @@ private fun DualAxisTelemetryRow(state: LevelUiState) {
 private fun AxisTelemetryCard(
     title: String,
     value: String,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     iconDesc: String,
     testTag: String,
     modifier: Modifier = Modifier,
@@ -650,8 +614,8 @@ private fun AxisTelemetryCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -667,126 +631,17 @@ private fun AxisTelemetryCard(
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = iconDesc,
                     tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                 )
             }
             Text(
                 text = value,
-                style = MonoMediumTextStyle,
+                style = MonoMediumTextStyle.copy(fontSize = 17.sp),
                 color = colorScheme.onSurface,
                 modifier = Modifier.testTag(testTag),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SimulationPresetBar(
-    activePreset: SimulationPreset?,
-    held: Boolean,
-    onSelectPreset: (SimulationPreset) -> Unit,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(4.dp),
-        color = colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, colorScheme.outlineVariant),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.sim_label),
-                style = MonoLabelTextStyle,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                SimPresetButton(
-                    label = stringResource(R.string.sim_preset_zero),
-                    selected = activePreset == SimulationPreset.ZERO,
-                    enabled = !held,
-                    testTag = "sim_preset_zero",
-                    onClick = { onSelectPreset(SimulationPreset.ZERO) },
-                    modifier = Modifier.weight(1f),
-                )
-                SimPresetButton(
-                    label = stringResource(R.string.sim_preset_pos),
-                    selected = activePreset == SimulationPreset.POS_2_4,
-                    enabled = !held,
-                    testTag = "sim_preset_pos",
-                    onClick = { onSelectPreset(SimulationPreset.POS_2_4) },
-                    modifier = Modifier.weight(1f),
-                )
-                SimPresetButton(
-                    label = stringResource(R.string.sim_preset_neg),
-                    selected = activePreset == SimulationPreset.NEG_4_8,
-                    enabled = !held,
-                    testTag = "sim_preset_neg",
-                    onClick = { onSelectPreset(SimulationPreset.NEG_4_8) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SimPresetButton(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val cd = stringResource(R.string.cd_sim_preset, label)
-
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .testTag(testTag)
-            .semantics {
-                contentDescription = cd
-                this.selected = selected
-            },
-        shape = RoundedCornerShape(4.dp),
-        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLowest,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) colorScheme.primary else colorScheme.outlineVariant,
-        ),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = label,
-                style = MonoLabelTextStyle.copy(
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                ),
-                color = when {
-                    selected -> colorScheme.onPrimaryContainer
-                    !enabled -> colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                    else -> colorScheme.onSurface
-                },
-                maxLines = 1,
             )
         }
     }
@@ -803,13 +658,11 @@ private fun BottomControlDock(
     val colorScheme = MaterialTheme.colorScheme
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         DockButton(
-            icon = if (state.soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff,
+            iconRes = if (state.soundOn) R.drawable.ic_volume_up else R.drawable.ic_volume_off,
             label = stringResource(R.string.btn_sound),
             containerColor = if (state.soundOn) colorScheme.primary else colorScheme.surfaceContainerLowest,
             contentColor = if (state.soundOn) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
@@ -821,7 +674,7 @@ private fun BottomControlDock(
         )
 
         DockButton(
-            icon = if (state.hapticOn) Icons.Outlined.Vibration else Icons.Outlined.Smartphone,
+            iconRes = if (state.hapticOn) R.drawable.ic_vibration else R.drawable.ic_smartphone,
             label = stringResource(R.string.btn_haptic),
             containerColor = if (state.hapticOn) colorScheme.primary else colorScheme.surfaceContainerLowest,
             contentColor = if (state.hapticOn) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
@@ -833,7 +686,7 @@ private fun BottomControlDock(
         )
 
         DockButton(
-            icon = Icons.Outlined.RestartAlt,
+            iconRes = R.drawable.ic_restart,
             label = stringResource(R.string.btn_zero),
             containerColor = if (state.isZeroCalibrated) colorScheme.surfaceVariant else colorScheme.surfaceContainerLowest,
             contentColor = if (state.isZeroCalibrated) colorScheme.primary else colorScheme.onSurface,
@@ -846,7 +699,7 @@ private fun BottomControlDock(
         )
 
         DockButton(
-            icon = if (state.held) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+            iconRes = if (state.held) R.drawable.ic_lock else R.drawable.ic_lock_open,
             label = stringResource(if (state.held) R.string.btn_held else R.string.btn_hold),
             containerColor = if (state.held) colorScheme.secondary else colorScheme.surfaceContainerLowest,
             contentColor = if (state.held) colorScheme.onSecondary else colorScheme.onSurface,
@@ -861,11 +714,11 @@ private fun BottomControlDock(
 
 @Composable
 private fun DockButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
-    borderColor: androidx.compose.ui.graphics.Color,
+    containerColor: Color,
+    contentColor: Color,
+    borderColor: Color,
     contentDescription: String,
     testTag: String,
     enabled: Boolean = true,
@@ -892,7 +745,7 @@ private fun DockButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .heightIn(min = 60.dp)
+            .heightIn(min = 52.dp)
             .testTag(testTag)
             .semantics {
                 this.contentDescription = contentDescription
@@ -905,15 +758,15 @@ private fun DockButton(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = animatedFg,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
             Text(
                 text = label,

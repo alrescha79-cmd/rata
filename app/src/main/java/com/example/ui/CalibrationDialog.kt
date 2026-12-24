@@ -17,12 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,8 +64,7 @@ fun CalibrationDialog(
     val statusColor by animateColorAsState(
         targetValue = when (calibration.phase) {
             CalibrationPhase.UNSTABLE, CalibrationPhase.NO_SENSOR_DATA -> colorScheme.secondary
-            CalibrationPhase.SUCCESS -> colorScheme.primary
-            CalibrationPhase.CALIBRATING -> colorScheme.primary
+            CalibrationPhase.SUCCESS, CalibrationPhase.CALIBRATING -> colorScheme.primary
             CalibrationPhase.IDLE -> if (calibration.data.isCalibrated) colorScheme.primary else colorScheme.onSurfaceVariant
         },
         animationSpec = tween(durationMillis = 120),
@@ -92,30 +86,29 @@ fun CalibrationDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(colorScheme.surfaceVariant)
                                 .border(1.dp, colorScheme.primary, RoundedCornerShape(6.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Tune,
+                                painter = painterResource(R.drawable.ic_tune),
                                 contentDescription = null,
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -140,7 +133,7 @@ fun CalibrationDialog(
                         modifier = Modifier.testTag("cal_close_icon_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Close,
+                            painter = painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.cal_btn_close),
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
@@ -150,7 +143,6 @@ fun CalibrationDialog(
 
                 HorizontalDivider(color = colorScheme.outlineVariant, thickness = 1.dp)
 
-                // Hardware & status badges row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,7 +169,7 @@ fun CalibrationDialog(
                         ),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -204,14 +196,12 @@ fun CalibrationDialog(
                     }
                 }
 
-                // Instruction copy
                 Text(
                     text = stringResource(R.string.cal_instruction),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurface,
                 )
 
-                // Live status & progress card
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(4.dp),
@@ -221,20 +211,20 @@ fun CalibrationDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val statusIcon = when (calibration.phase) {
-                                CalibrationPhase.UNSTABLE, CalibrationPhase.NO_SENSOR_DATA -> Icons.Outlined.WarningAmber
-                                CalibrationPhase.SUCCESS -> Icons.Outlined.CheckCircle
-                                else -> Icons.Outlined.Info
+                            val statusIconRes = when (calibration.phase) {
+                                CalibrationPhase.UNSTABLE, CalibrationPhase.NO_SENSOR_DATA -> R.drawable.ic_warning
+                                CalibrationPhase.SUCCESS -> R.drawable.ic_check_circle
+                                else -> R.drawable.ic_info
                             }
                             Icon(
-                                imageVector = statusIcon,
+                                painter = painterResource(statusIconRes),
                                 contentDescription = null,
                                 tint = statusColor,
                                 modifier = Modifier.size(18.dp),
@@ -263,7 +253,7 @@ fun CalibrationDialog(
                                 progress = { animatedProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
+                                    .height(5.dp)
                                     .clip(RoundedCornerShape(3.dp)),
                                 color = statusColor,
                                 trackColor = colorScheme.surfaceVariant,
@@ -272,7 +262,6 @@ fun CalibrationDialog(
                     }
                 }
 
-                // Telemetry & stored bias summary
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(4.dp),
@@ -282,8 +271,8 @@ fun CalibrationDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         CalibrationMetricRow(
                             label = stringResource(R.string.cal_label_tilt_offset),
@@ -336,7 +325,6 @@ fun CalibrationDialog(
                     }
                 }
 
-                // Action buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -421,7 +409,7 @@ private fun CalibrationMetricRow(
     value: String,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
             text = label,
             style = MonoLabelTextStyle,

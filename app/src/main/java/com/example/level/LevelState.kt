@@ -12,15 +12,6 @@ enum class LevelMode {
     CENTER,
 }
 
-enum class SimulationPreset(
-    val xDeg: Float,
-    val yDeg: Float,
-) {
-    ZERO(0.0f, 0.0f),
-    POS_2_4(2.4f, -1.2f),
-    NEG_4_8(-4.8f, 3.5f),
-}
-
 enum class CalibrationPhase {
     IDLE,
     CALIBRATING,
@@ -50,7 +41,6 @@ data class LevelUiState(
     val soundOn: Boolean = true,
     val hapticOn: Boolean = true,
     val held: Boolean = false,
-    val activePreset: SimulationPreset? = null,
     val sensorAvailable: Boolean = true,
     val deviceIsUpright: Boolean = false,
     val calibration: CalibrationUiState = CalibrationUiState(),

@@ -60,13 +60,6 @@
     <string name="axis_x_icon_desc">Indikator sumbu X horizontal</string>
     <string name="axis_y_icon_desc">Indikator sumbu Y vertikal</string>
 
-    <!-- Simulation strip -->
-    <string name="sim_label">SIMULASI:</string>
-    <string name="sim_live_badge">SENSOR</string>
-    <string name="sim_preset_zero">0.0°</string>
-    <string name="sim_preset_pos">+2.4°</string>
-    <string name="sim_preset_neg">-4.8°</string>
-
     <!-- Bottom control dock -->
     <string name="btn_sound">Suara</string>
     <string name="btn_haptic">Getar</string>
@@ -82,7 +75,6 @@
     <string name="cd_haptic_toggle">Ubah indikator getar</string>
     <string name="cd_zero_button">Kalibrasi titik nol relatif</string>
     <string name="cd_hold_toggle">Kunci atau buka bacaan sudut</string>
-    <string name="cd_sim_preset">Simulasi sudut %1$s</string>
 
     <!-- Gyro Calibration -->
     <string name="cd_open_calibration">Buka kalibrasi giroskop</string>

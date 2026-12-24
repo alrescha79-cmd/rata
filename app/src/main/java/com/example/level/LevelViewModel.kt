@@ -1,6 +1,7 @@
 package com.example.level
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -29,6 +30,8 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(
         LevelUiState(
+            soundOn = true,
+            hapticOn = true,
             sensorAvailable = sensorManager.isAvailable,
             calibration = CalibrationUiState(
                 data = initialCalibration,
@@ -39,6 +42,9 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<LevelUiState> = _uiState.asStateFlow()
 
     private var wasLevel: Boolean = true
+    private var lastAutoFeedbackMs: Long = 0L
+    private var lastDialogGyroEmitMs: Long = 0L
+
     private var calibrationJob: Job? = null
     private var isCollectingCalibrationSamples: Boolean = false
 
@@ -77,15 +83,19 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (_uiState.value.calibration.isDialogVisible) {
-            _uiState.update { state ->
-                state.copy(
-                    calibration = state.calibration.copy(
-                        liveGyroX = sample.wxDegPerSec,
-                        liveGyroY = sample.wyDegPerSec,
-                        liveGyroZ = sample.wzDegPerSec,
-                        liveSamplesCollected = collectedAccelX.size + collectedGyroX.size,
-                    ),
-                )
+            val nowMs = SystemClock.elapsedRealtime()
+            if (nowMs - lastDialogGyroEmitMs >= DIALOG_GYRO_EMIT_INTERVAL_MS) {
+                lastDialogGyroEmitMs = nowMs
+                _uiState.update { state ->
+                    state.copy(
+                        calibration = state.calibration.copy(
+                            liveGyroX = sample.wxDegPerSec,
+                            liveGyroY = sample.wyDegPerSec,
+                            liveGyroZ = sample.wzDegPerSec,
+                            liveSamplesCollected = collectedAccelX.size + collectedGyroX.size,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -114,7 +124,7 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val current = _uiState.value
-        if (current.held || current.activePreset != null) return
+        if (current.held) return
 
         val next = current.copy(
             rawX = reading.xDeg,
@@ -125,31 +135,10 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectMode(mode: LevelMode) {
-        val next = _uiState.value.copy(mode = mode)
-        commitState(next)
-    }
-
-    fun selectSimulationPreset(preset: SimulationPreset) {
         val current = _uiState.value
-        if (current.held) return
-
-        val next = if (current.activePreset == preset) {
-            current.copy(
-                activePreset = null,
-                rawX = if (!current.sensorAvailable) 0f else current.rawX,
-                rawY = if (!current.sensorAvailable) 0f else current.rawY,
-            )
-        } else {
-            current.copy(
-                activePreset = preset,
-                rawX = preset.xDeg,
-                rawY = preset.yDeg,
-                zeroX = 0f,
-                zeroY = 0f,
-                deviceIsUpright = false,
-            )
-        }
-        commitState(next)
+        if (current.mode == mode) return
+        if (current.hapticOn) feedbackManager.triggerHaptic()
+        commitState(current.copy(mode = mode))
     }
 
     fun toggleSound() {
@@ -164,7 +153,7 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         val nextHaptic = !_uiState.value.hapticOn
         _uiState.update { it.copy(hapticOn = nextHaptic) }
         if (nextHaptic) {
-            feedbackManager.triggerHaptic()
+            feedbackManager.triggerHaptic(strong = true)
         }
     }
 
@@ -183,10 +172,13 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             current.copy(zeroX = current.rawX, zeroY = current.rawY)
         }
+        if (next.hapticOn) feedbackManager.triggerHaptic(strong = true)
         commitState(next)
     }
 
     fun toggleHold() {
+        val current = _uiState.value
+        if (current.hapticOn) feedbackManager.triggerHaptic(strong = true)
         _uiState.update { it.copy(held = !it.held) }
     }
 
@@ -234,6 +226,7 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         cancelCalibrationInternal()
         clearSampleBuffers()
         isCollectingCalibrationSamples = true
+        sensorManager.isCalibrationCollecting = true
 
         _uiState.update { state ->
             state.copy(
@@ -252,7 +245,6 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
                 delay(CALIBRATION_TICK_MS)
 
                 if (unstableDetected) {
-                    // Restart sample window smoothly when motion settles
                     unstableDetected = false
                     clearSampleBuffers()
                     elapsedMs = 0L
@@ -292,12 +284,15 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         val cleared = GyroCalibrationData()
         sensorManager.applyCalibration(cleared)
 
+        val current = _uiState.value
+        if (current.hapticOn) feedbackManager.triggerHaptic()
+
         _uiState.update { state ->
             state.copy(
                 zeroX = 0f,
                 zeroY = 0f,
-                rawX = if (state.activePreset != null) state.activePreset.xDeg else latestUncalX,
-                rawY = if (state.activePreset != null) state.activePreset.yDeg else latestUncalY,
+                rawX = latestUncalX,
+                rawY = latestUncalY,
                 calibration = state.calibration.copy(
                     data = cleared,
                     phase = CalibrationPhase.IDLE,
@@ -310,12 +305,12 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun finalizeCalibration() {
         isCollectingCalibrationSamples = false
+        sensorManager.isCalibrationCollecting = false
 
         val accelCount = collectedAccelX.size
         val gyroCount = collectedGyroX.size
 
         if (accelCount == 0 && gyroCount == 0) {
-            // No live hardware events received (e.g. static virtual device without sensor stream)
             _uiState.update { state ->
                 state.copy(
                     calibration = state.calibration.copy(
@@ -361,14 +356,13 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
 
         val current = _uiState.value
         if (current.soundOn) feedbackManager.playLevelBeep()
-        if (current.hapticOn) feedbackManager.triggerHaptic()
+        if (current.hapticOn) feedbackManager.triggerHaptic(strong = true)
 
         val updated = current.copy(
             rawX = 0f,
             rawY = 0f,
             zeroX = 0f,
             zeroY = 0f,
-            activePreset = null,
             calibration = current.calibration.copy(
                 data = calibratedData,
                 phase = CalibrationPhase.SUCCESS,
@@ -395,6 +389,7 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         calibrationJob?.cancel()
         calibrationJob = null
         isCollectingCalibrationSamples = false
+        sensorManager.isCalibrationCollecting = false
         clearSampleBuffers()
     }
 
@@ -402,8 +397,12 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
         val nowLevel = next.isLevel
         _uiState.value = next
         if (nowLevel && !wasLevel) {
-            if (next.soundOn) feedbackManager.playLevelBeep()
-            if (next.hapticOn) feedbackManager.triggerHaptic()
+            val nowMs = SystemClock.elapsedRealtime()
+            if (nowMs - lastAutoFeedbackMs >= AUTO_FEEDBACK_COOLDOWN_MS) {
+                lastAutoFeedbackMs = nowMs
+                if (next.soundOn) feedbackManager.playLevelBeep()
+                if (next.hapticOn) feedbackManager.triggerHaptic()
+            }
         }
         wasLevel = nowLevel
     }
@@ -418,6 +417,8 @@ class LevelViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val CALIBRATION_DURATION_MS = 2800L
         const val CALIBRATION_TICK_MS = 80L
+        const val DIALOG_GYRO_EMIT_INTERVAL_MS = 100L
+        const val AUTO_FEEDBACK_COOLDOWN_MS = 450L
         const val MAX_STILL_GYRO_DEG_PER_SEC = 6.0f
         const val MAX_STILL_TILT_DELTA_DEG = 1.5f
     }
