@@ -1,0 +1,115 @@
+<resources>
+    <string name="app_name">RataPro</string>
+    <string name="brand_title">RATAPRO</string>
+    <string name="brand_subtitle">WATERPASS PRESISI</string>
+    <string name="brand_icon_desc">Ikon RataPro</string>
+
+    <!-- Status badge -->
+    <string name="status_level_format">RATA · 0.0°</string>
+    <string name="status_tilted_format">MIRING · %1$.1f°</string>
+
+    <!-- Mode tabs -->
+    <string name="mode_horizontal">Horizontal</string>
+    <string name="mode_vertical">Vertikal</string>
+    <string name="mode_center">Center</string>
+
+    <!-- Readout card -->
+    <string name="subtitle_horizontal">SUDUT HORIZONTAL (X)</string>
+    <string name="subtitle_vertical">DEVIASI VERTIKAL (Y)</string>
+    <string name="subtitle_center">DEVIASI PUSAT (X &amp; Y)</string>
+    <string name="label_slope">KEMIRINGAN</string>
+    <string name="slope_format">%1$.1f mm/m</string>
+    <string name="badge_locked">DIKUNCI</string>
+    <string name="badge_zeroed">KALIBRASI</string>
+
+    <!-- Horizontal panel -->
+    <string name="panel_h_title">TABUNG DATAR</string>
+    <string name="panel_h_tolerance">TOLERANSI ±0.2°</string>
+    <string name="range_neg_15">-15°</string>
+    <string name="range_neg_5">-5°</string>
+    <string name="range_pos_5">+5°</string>
+    <string name="range_pos_15">+15°</string>
+    <string name="range_90_ref">90.0°</string>
+    <string name="hint_h_level">Bidang sudah rata sempurna</string>
+    <string name="hint_h_tilt_right">Turunkan sisi kanan</string>
+    <string name="hint_h_tilt_left">Turunkan sisi kiri</string>
+
+    <!-- Vertical panel -->
+    <string name="panel_v_title">TABUNG TEGAK · ACUAN 90.0°</string>
+    <string name="status_v_plumb">TEGAK LURUS</string>
+    <string name="status_v_tilted">MIRING</string>
+    <string name="label_correction_dir">ARAH KOREKSI</string>
+    <string name="hint_v_level">Posisi tiang / dinding tegak lurus</string>
+    <string name="hint_v_tilt_pos">Dorong bagian atas ke kiri</string>
+    <string name="hint_v_tilt_neg">Dorong bagian atas ke kanan</string>
+
+    <!-- Center panel -->
+    <string name="panel_c_title">TARGET 2-SUMBU (CENTER)</string>
+    <string name="status_c_locked">PUSAT TERKUNCI</string>
+    <string name="status_c_unlevel">BELUM RATA</string>
+    <string name="hint_c_level">Permukaan rata di kedua sumbu X &amp; Y</string>
+    <string name="hint_c_tilted">Arahkan gelembung ke lingkaran tengah</string>
+    <string name="axis_pos_y">+Y</string>
+    <string name="axis_neg_y">-Y</string>
+    <string name="axis_neg_x">-X</string>
+    <string name="axis_pos_x">+X</string>
+
+    <!-- Dual-axis cards -->
+    <string name="axis_x_title">SUMBU X (DATAR)</string>
+    <string name="axis_y_title">SUMBU Y (TEGAK)</string>
+    <string name="axis_x_icon_desc">Indikator sumbu X horizontal</string>
+    <string name="axis_y_icon_desc">Indikator sumbu Y vertikal</string>
+
+    <!-- Simulation strip -->
+    <string name="sim_label">SIMULASI:</string>
+    <string name="sim_live_badge">SENSOR</string>
+    <string name="sim_preset_zero">0.0°</string>
+    <string name="sim_preset_pos">+2.4°</string>
+    <string name="sim_preset_neg">-4.8°</string>
+
+    <!-- Bottom control dock -->
+    <string name="btn_sound">Suara</string>
+    <string name="btn_haptic">Getar</string>
+    <string name="btn_zero">Nol-kan</string>
+    <string name="btn_hold">Kunci</string>
+    <string name="btn_held">Terkunci</string>
+
+    <!-- Accessibility descriptions -->
+    <string name="cd_horizontal_gauge">Tabung waterpass horizontal menunjukkan sudut %1$s</string>
+    <string name="cd_vertical_gauge">Tabung waterpass vertikal menunjukkan sudut %1$s</string>
+    <string name="cd_center_gauge">Target waterpass dua sumbu menunjukkan deviasi %1$s</string>
+    <string name="cd_sound_toggle">Ubah indikator suara</string>
+    <string name="cd_haptic_toggle">Ubah indikator getar</string>
+    <string name="cd_zero_button">Kalibrasi titik nol relatif</string>
+    <string name="cd_hold_toggle">Kunci atau buka bacaan sudut</string>
+    <string name="cd_sim_preset">Simulasi sudut %1$s</string>
+
+    <!-- Gyro Calibration -->
+    <string name="cd_open_calibration">Buka kalibrasi giroskop</string>
+    <string name="badge_gyro_calibrated">GYRO KAL</string>
+    <string name="cal_dialog_title">KALIBRASI GIROSKOP</string>
+    <string name="cal_dialog_subtitle">Kompensasi drift &amp; titik nol presisi</string>
+    <string name="cal_instruction">Letakkan perangkat di permukaan datar dan diamkan selama proses kalibrasi giroskop &amp; akselerometer.</string>
+    <string name="cal_sensor_fused">Sensor: Giroskop + Akselerometer</string>
+    <string name="cal_sensor_accel_only">Sensor: Akselerometer saja</string>
+    <string name="cal_status_idle_ready">Siap dikalibrasi</string>
+    <string name="cal_status_calibrating">Mengukur bias sensor… %1$d%% (%2$d sampel)</string>
+    <string name="cal_status_unstable">Perangkat bergerak — tahan tetap diam</string>
+    <string name="cal_status_success">Kalibrasi berhasil! Titik nol tersimpan.</string>
+    <string name="cal_status_no_data">Sensor gerak tidak mengirim data saat ini. Coba di perangkat fisik dengan sensor aktif.</string>
+    <string name="cal_status_active_badge">TERKALIBRASI</string>
+    <string name="cal_status_default_badge">STANDAR</string>
+    <string name="cal_label_tilt_offset">Offset Kemiringan (X / Y)</string>
+    <string name="cal_label_gyro_bias">Bias Giroskop (X / Y / Z)</string>
+    <string name="cal_label_live_gyro">Giroskop Langsung</string>
+    <string name="cal_label_noise">Akurasi / Derau (RMS)</string>
+    <string name="cal_noise_format">±%1$.2f°</string>
+    <string name="cal_samples_format">%1$d sampel gyro · %2$d aksel</string>
+    <string name="cal_btn_start">Mulai Kalibrasi</string>
+    <string name="cal_btn_recalibrate">Kalibrasi Ulang</string>
+    <string name="cal_btn_cancel">Batal</string>
+    <string name="cal_btn_reset">Reset Pabrik</string>
+    <string name="cal_btn_close">Tutup</string>
+    <string name="cal_axis_triple_format">%1$s · %2$s · %3$s</string>
+    <string name="cal_axis_pair_format">X %1$s · Y %2$s</string>
+</resources>

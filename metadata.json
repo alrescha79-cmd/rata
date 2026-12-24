@@ -1,0 +1,6 @@
+{
+  "name": "RataPro",
+  "description": "Precision digital spirit level (waterpass) with horizontal, vertical, and 2-axis bull's-eye modes, calibration, hold, sound, and haptic feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
